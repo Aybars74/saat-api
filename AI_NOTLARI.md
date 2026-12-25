@@ -73,3 +73,20 @@ def create_saat():
         return jsonify(dict(row)), 201
     finally:
         conn.close()
+        ```
+Bu fonksiyon `POST /api/saatler` isteğini karşılar. Önce `parse_json_body()` ile gelen isteğin geçerli bir JSON sözlüğü olup olmadığını kontrol eder; geçersizse `400` hata kodu döndürür. Ardından `validate_saat()` ile `model`, `marka` ve isteğe bağlı `cikis_yili` alanlarını doğrular; hata varsa yine `400` ve JSON hata mesajı döner. Veriler geçerliyse SQLite bağlantısı açılır, kayıt parametreli `INSERT` sorgusuyla eklenir, `conn.commit()` ile kalıcı hale getirilir ve eklenen satır `201 Created` koduyla JSON olarak döndürülür. `finally` bloğundaki `conn.close()` sayesinde hata oluşsa bile veritabanı bağlantısı güvenle kapatılır.
+
+### 2. Bir Doğrulama Koşulu (`app.py` — `validate_saat`)
+```python
+    if "cikis_yili" in data:
+        yil = data.get("cikis_yili")
+        if yil is None or yil == "":
+            cleaned["cikis_yili"] = None
+        elif isinstance(yil, bool) or not isinstance(yil, int):
+            errors.append("cikis_yili tam sayı olmalıdır.")
+        elif yil < 1900 or yil > CURRENT_YEAR:
+            errors.append(f"cikis_yili 1900 ile {CURRENT_YEAR} arasında olmalıdır.")
+        else:
+            cleaned["cikis_yili"] = yil
+```
+Bu koşul, isteğe bağlı `cikis_yili` alanı gönderildiğinde verinin tutarlılığını kontrol eder. Alan boş (`None` veya `""`) bırakılırsa veritabanına `NULL` olarak yazılmak üzere kabul edilir. `isinstance(yil, bool)` kontrolü, Python'da `bool` türünün `int`'in alt sınıfı olması nedeniyle `True`/`False` değerlerinin yıl olarak kabul edilmesini engeller. Son olarak yılın `1900` ile içinde bulunulan yıl (`CURRENT_YEAR`) arasında olup olmadığı denetlenir; kurala uymayan değerler hata listesine eklenir ve API istemciye `400 Bad Request` döndürür.
